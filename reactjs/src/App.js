@@ -1,6 +1,7 @@
 import './App.css';
 import {Dashi} from "./components/Dashi";
 import {Login} from "./components/Login";
+import {AuthenticatorSettings} from "./components/AuthenticatorSettings";
 import {Registration} from "./components/Register";
 import {Index} from "./components/Index";
 import {Snackbar} from "@mui/material";
@@ -75,6 +76,7 @@ function App() {
                   <Route path={RoutePath.PlanBudget} element={<PlanBudget setSnackbarMessage={setSnackbarMessage} setOpenSnackbar={setOpenSnackbar}/>}/>
                   <Route path={RoutePath.ReviewBudget} element={<ReviewBudget setSnackbarMessage={setSnackbarMessage} setOpenSnackbar={setOpenSnackbar}/>}/>
                   <Route path={RoutePath.Logout} element={<Logout />}/>
+                  <Route path={RoutePath.Authenticator} element={<AuthenticatorSettings />}/>
               </Routes>
           </div>
       </div>

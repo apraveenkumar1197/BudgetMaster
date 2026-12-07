@@ -5,11 +5,12 @@ import  LoginAPI  from '../repo/Login'
 
 import {
     Box,
-    Button, CircularProgress,
+    Button,
     Container,
     Fade,
     Paper,
     TextField,
+    ToggleButton, ToggleButtonGroup,
     Typography
 } from "@mui/material";
 import * as PropTypes from "prop-types";
@@ -27,67 +28,49 @@ export const Login = (props) => {
 
     const [email, setEmail] = React.useState('')
     const [otp, setOtp] = React.useState('')
-    const [otpSectionDisplay, setOtpSectionDisplay] = React.useState('none')
-    const [getOtpButtonDisplay, setGetOtpButtonDisplay] = React.useState('display')
+    const [method, setMethod] = React.useState('email');
+    const [codeSent, setCodeSent] = React.useState(false);
+    const [busy, setBusy] = React.useState(false);
+    const enterCode = method === 'authenticator' || codeSent;
 
-    const [sendOtpLoading, setSendOtpLoading] = React.useState(false);
-    const [verifyOtpLoading, setVerifyOtpLoading] = React.useState(false);
-    const [reSendOtpLoading, setReSendOtpLoading] = React.useState(false);
-
-    const handleChange = (newValue) => {
-        setOtp(newValue)
+    function selectMethod(_, nextMethod) {
+        if (!nextMethod) return;
+        setMethod(nextMethod);
+        setOtp('');
     }
 
-    const handleGetOtp = () => {
-        setSendOtpLoading(true)
-        LoginAPI.getOtp(email)
-            .then((res) => {
-                setOtpSectionDisplay('block')
-                setGetOtpButtonDisplay('none')
-                props.setSnackbarMessage(res.data.msg)
-                props.setOpenSnackbar(true)
-                setSendOtpLoading(false)
-            })
-            .catch((err) => {
-                console.log(err)
-                props.setSnackbarMessage(err.response.data.msg)
-                props.setOpenSnackbar(true)
-                setSendOtpLoading(false)
-            });
+    async function handleSubmit(event) {
+        event.preventDefault();
+        if (busy) return;
 
-    }
+        setBusy(true);
+        try {
+            if (enterCode) {
+                const { data } = await (method === 'authenticator'
+                    ? LoginAPI.verifyAuthenticator(email.trim(), otp)
+                    : LoginAPI.verifyOtp(email.trim(), otp));
 
-    const handleResendOTP = () => {
-
-    }
-
-    const handleSubmit = (e) => {
-        e.preventDefault()
-        if (otpSectionDisplay === 'block') {
-            handleVerifyOtp()
-        } else {
-            handleGetOtp()
+                LocalStorage.accessToken(data.access_token);
+                if (data.refresh_token) {
+                    LocalStorage.refreshToken(data.refresh_token);
+                } else {
+                    LocalStorage.remove('refreshToken');
+                }
+                LocalStorage.set('is_registration_completed', data.is_registration_completed);
+                props.setSnackbarMessage('Logged in successfully');
+                navigate(RoutePath.RootPath, { replace: true });
+            } else {
+                const { data } = await LoginAPI.getOtp(email.trim());
+                setCodeSent(true);
+                props.setSnackbarMessage(data.msg);
+            }
+        } catch (err) {
+            const data = err.response?.data;
+            props.setSnackbarMessage(data?.errors?.code?.[0] ?? data?.msg ?? data?.message ?? 'Sign-in failed. Please try again.');
+        } finally {
+            props.setOpenSnackbar(true);
+            setBusy(false);
         }
-    }
-
-    const handleVerifyOtp = () => {
-        setVerifyOtpLoading(true)
-        LoginAPI.verifyOtp(email,otp)
-            .then((res) => {
-                LocalStorage.accessToken(res.data.access_token)
-                LocalStorage.refreshToken(res.data.refresh_token)
-                LocalStorage.set('is_registration_completed', res.data.is_registration_completed)
-                props.setSnackbarMessage("Logged in Successfully")
-                props.setOpenSnackbar(true)
-                setVerifyOtpLoading(false)
-                navigate(RoutePath.RootPath, {replace: true})
-            })
-            .catch((err) => {
-                props.setSnackbarMessage(err.response.data.msg)
-                props.setOpenSnackbar(true)
-                setVerifyOtpLoading(false)
-            });
-
     }
 
     return <Box
@@ -122,94 +105,61 @@ export const Login = (props) => {
                 <Typography variant="body2" color="text.secondary" sx={{mb: 1}}>
                     Sign in to BudgetMaster
                 </Typography>
-                <Box component="form" noValidate sx={{width: '100%'}} onSubmit={handleSubmit}>
+                <Box component="form" sx={{width: '100%'}} onSubmit={handleSubmit}>
+                    <ToggleButtonGroup
+                        value={method}
+                        exclusive
+                        fullWidth
+                        size="small"
+                        onChange={selectMethod}
+                        aria-label="Sign-in method"
+                        disabled={busy}
+                    >
+                        <ToggleButton value="email">Email</ToggleButton>
+                        <ToggleButton value="authenticator">Authenticator</ToggleButton>
+                    </ToggleButtonGroup>
                     <TextField
                         value={email}
-                        onInput={(e)=>setEmail(e.target.value)}
+                        onChange={(event) => {
+                            setEmail(event.target.value);
+                            setCodeSent(false);
+                            setOtp('');
+                        }}
                         margin="normal"
                         required
                         fullWidth
-                        id="email"
+                        disabled={busy}
+                        type="email"
                         label="Email Address"
-                        name="email"
                         autoComplete="email"
-                        autoFocus/>
-                    <Box mx={{ position: 'relative' }}>
-                        <Button
-                            type="submit"
-                            disabled={sendOtpLoading}
-                            style={{display: getOtpButtonDisplay}}
-                            fullWidth
-                            sx={{ mt: 3, mb: 2 }}
-                            variant="contained">
-                            Get OTP
-                        </Button>
-                        {sendOtpLoading && (
-                            <CircularProgress
-                                sx={{
-                                    position: 'absolute',
-                                    top: '50%',
-                                    left: '50%',
-                                    marginTop: '-12px',
-                                    marginLeft: '-12px',
+                        autoFocus
+                    />
+                    {enterCode && (
+                        <>
+                            <Typography variant="body2" sx={{mb: 1}}>
+                                {method === 'authenticator' ? 'Enter the code from Google Authenticator.' : 'Enter the code sent to your email.'}
+                            </Typography>
+                            <MuiOtpInput
+                                length={6}
+                                value={otp}
+                                onChange={(value) => setOtp(value.replace(/[^0-9]/g, ''))}
+                                TextFieldsProps={{
+                                    disabled: busy,
+                                    type: 'tel',
+                                    inputProps: { inputMode: 'numeric', pattern: '[0-9]*' },
                                 }}
-                                size={24}/>
-                        )}
-                    </Box>
-                    <div key={'otp_section'} style={{display: otpSectionDisplay}}>
-                        <MuiOtpInput
-                            length={6}
-                            value={otp}
-                            onChange={handleChange}
-                            TextFieldsProps={{
-                                type: 'tel',
-                                inputProps: {
-                                    inputMode: 'numeric',
-                                    pattern: '[0-9]*',
-                                },
-                            }}
-                        />
-                        {/*<Box mx={{ position: 'relative' }}>
-                            <Button
-                                disabled={reSendOtpLoading}
-                                sx={{ mt: 3, mb: 2 }}
-                                onClick={handleResendOTP}>
-                                Resend OTP
-                            </Button>
-                            {reSendOtpLoading && (
-                                <CircularProgress
-                                    sx={{
-                                        position: 'absolute',
-                                        top: '50%',
-                                        left: '50%',
-                                        marginTop: '-12px',
-                                        marginLeft: '-12px',
-                                    }}
-                                    size={24}/>
-                            )}
-                        </Box>*/}
-                        <Box mx={{ position: 'relative' }}>
-                            <Button
-                                type="submit"
-                                disabled={verifyOtpLoading}
-                                fullWidth
-                                variant="contained"
-                                sx={{ mt: 3, mb: 2 }}>
-                                Sign In
-                            </Button>
-                            {verifyOtpLoading && (
-                                <CircularProgress
-                                    sx={{
-                                        position: 'absolute',
-                                        top: '50%',
-                                        left: '50%',
-                                        marginTop: '-12px',
-                                        marginLeft: '-12px',
-                                    }}
-                                    size={24}/>
-                            )}
-                        </Box>
-                    </div>
+                            />
+                        </>
+                    )}
+                    <Button
+                        type="submit"
+                        disabled={busy || !email.trim() || (enterCode && otp.length !== 6)}
+                        fullWidth
+                        variant="contained"
+                        sx={{mt: 3, mb: 2}}
+                    >
+                        {enterCode ? 'Sign In' : 'Send email code'}
+                    </Button>
                 </Box>
             </Box>
             <Copyright sx={{ mt: 8, mb: 4 }} />

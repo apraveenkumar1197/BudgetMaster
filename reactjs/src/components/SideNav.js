@@ -95,6 +95,8 @@ export default function SideNav() {
                 <Divider/>
                 {navItem('Plan Budget', RoutePath.PlanBudget)}
                 {navItem('Review Budget', RoutePath.ReviewBudget)}
+                <Divider/>
+                {navItem('Authenticator settings', RoutePath.Authenticator)}
             </List>
         </Box>
     );
