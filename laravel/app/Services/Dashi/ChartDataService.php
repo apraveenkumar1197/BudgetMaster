@@ -15,10 +15,9 @@ class ChartDataService
     use UtilTrait;
     function get()
     {
-        $fromMonth = '2020-01';
+        $fromMonth = Carbon::now()->startOfMonth()->subMonths(11)->format('Y-m');
         $toMonth = Carbon::now()->format('Y-m');
         $monthClosing = (new TallyReportService($fromMonth, $toMonth, false))->report()->getData();
-        $monthClosing = $monthClosing->reverse()->slice(0, 12)->reverse();
 
         return (new ServiceResponse())->setData([
             'closing' => $this->fillReport($monthClosing->values())->pluck('closing'),
@@ -33,6 +32,8 @@ class ChartDataService
     {
         $categoryIds = Category::whereIn('category', ['Investment', 'Saving'])->pluck('id');
         return Ledger::expenses()
+            ->where('date', '>=', Carbon::now()->startOfMonth()->subMonths(11)->format('Y-m-d'))
+            ->where('date', '<', Carbon::now()->startOfMonth()->addMonth()->format('Y-m-d'))
             ->category($categoryIds)
             ->selectRaw("DATE_FORMAT(date, '%Y-%m') as month, sum(debit) as amount")
             ->orderByDesc('month')
@@ -44,6 +45,8 @@ class ChartDataService
     private function incomes()
     {
         return Ledger::incomes()
+            ->where('date', '>=', Carbon::now()->startOfMonth()->subMonths(11)->format('Y-m-d'))
+            ->where('date', '<', Carbon::now()->startOfMonth()->addMonth()->format('Y-m-d'))
             ->whereNotIn('category', [Category::investmentReturns()->first()->id])
             ->selectRaw("DATE_FORMAT(date, '%Y-%m') as month, sum(credit) as amount")
             ->orderByDesc('month')
@@ -55,6 +58,8 @@ class ChartDataService
     {
         $categoryIds = Category::whereNotIn('category', ['Investment', 'Saving'])->pluck('id');
         return Ledger::expenses()
+            ->where('date', '>=', Carbon::now()->startOfMonth()->subMonths(11)->format('Y-m-d'))
+            ->where('date', '<', Carbon::now()->startOfMonth()->addMonth()->format('Y-m-d'))
             ->category($categoryIds)
             ->selectRaw("DATE_FORMAT(date, '%Y-%m') as month, sum(debit) as amount")
             ->orderByDesc('month')

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AuthenticatorController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\CreditCardController;
 use App\Http\Controllers\DashiController;
@@ -36,6 +37,7 @@ Route::get('login', function () {
 })->name('login');
 
 Route::prefix('auth')->group(function () {
+    Route::post('authenticator/login', [AuthenticatorController::class, 'login'])->middleware('throttle:authenticator-login');
     Route::post('check', [AuthController::class, 'checkToken']);
     Route::prefix('otp')->group(function () {
         Route::post('get', [AuthController::class, 'getLoginOTP']);
@@ -44,6 +46,12 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::middleware(['auth:api'])->group(function () {
+    Route::prefix('auth/authenticator')->group(function () {
+        Route::get('status', [AuthenticatorController::class, 'status']);
+        Route::post('email', [AuthenticatorController::class, 'sendSetupCode'])->middleware('throttle:authenticator-email');
+        Route::post('setup', [AuthenticatorController::class, 'startSetup'])->middleware('throttle:authenticator-setup');
+        Route::post('confirm', [AuthenticatorController::class, 'confirmSetup'])->middleware('throttle:authenticator-setup');
+    });
     Route::resource('reason', ReasonController::class, ['only' => ['index']]);
     Route::resource('category', CategoryController::class, ['only' => ['index']]);
     Route::resource('pay_mode', CategoryController::class, ['only' => ['index']]);

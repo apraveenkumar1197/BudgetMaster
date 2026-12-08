@@ -7,7 +7,7 @@ use App\Models\Sqlite\Ledger;
 use App\Models\Sqlite\Master\PayMode;
 use App\Models\Sqlite\Storage;
 use App\Services\ServiceResponse;
-use App\Services\Storage\StorageListService;
+use App\Services\Storage\MonthlyClosingService;
 use App\Traits\UtilTrait;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -31,12 +31,11 @@ class TallyReportService
         $cashFlow = $this->ledger($this->fromMonth, $this->toMonth)->keyBy('month');
 
         $tallyReport = [];
-        $opening = $this->closingAsOf(
-            Carbon::parse($this->fromMonth)->subMonthNoOverflow()->endOfMonth()->format('Y-m-d')
-        );
+        $closings = (new MonthlyClosingService())->get($this->fromMonth, $this->toMonth);
+        $opening = $closings['opening'];
 
         foreach ($months as $month) {
-            $closing = $this->closingAsOf(Carbon::parse($month)->endOfMonth()->format('Y-m-d'));
+            $closing = $closings[$month];
             $monthLedger = $cashFlow->get($month);
 
             $tallyReport[] = [
@@ -54,20 +53,9 @@ class TallyReportService
     }
 
     /**
-     * Net worth as of a given date. Delegates to StorageListService — the
-     * exact same calculation the Storage page's total uses — rather than
-     * re-deriving it from raw ledger sums, so Tally/Chart and the Storage
-     * page can never drift apart into disagreeing about "closing" again.
-     */
-    private function closingAsOf($asOfDate)
-    {
-        return (new StorageListService(null, $asOfDate))->get()->getData()['total'];
-    }
-
-    /**
      * Cash-flow figures (income/expense) shown alongside opening/closing —
      * these are informational only and no longer used to derive closing,
-     * which now comes from actual storage balances via closingAsOf().
+     * which comes from cumulative storage balances.
      */
     private function ledger($fromMonth, $toMonth)
     {
@@ -77,7 +65,8 @@ class TallyReportService
 
         return Ledger::ledger()
             ->whereNotIn('pay_mode', $payModeIds)
-            ->whereRaw("DATE_FORMAT(date, '%Y-%m') between ? and ?", [$fromMonth, $toMonth])
+            ->where('date', '>=', Carbon::parse($fromMonth)->startOfMonth()->format('Y-m-d'))
+            ->where('date', '<', Carbon::parse($toMonth)->startOfMonth()->addMonth()->format('Y-m-d'))
             ->selectRaw("DATE_FORMAT(date, '%Y-%m') as month, sum(credit) as credit, sum(debit) as debit")
             ->orderBy('month')
             ->groupBy(DB::raw('month'))
