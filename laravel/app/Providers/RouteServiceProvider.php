@@ -48,5 +48,20 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
+
+        RateLimiter::for('authenticator-login', function (Request $request) {
+            $email = $request->input('email');
+            $account = is_string($email) ? mb_strtolower(trim($email)) : '';
+
+            return [
+                Limit::perMinute(15)->by('ip:'.$request->ip()),
+                Limit::perMinute(5)->by('account:'.hash('sha256', $account)),
+            ];
+        });
+
+        RateLimiter::for('authenticator-email', fn (Request $request) =>
+            Limit::perMinute(2)->by($request->user()->id));
+        RateLimiter::for('authenticator-setup', fn (Request $request) =>
+            Limit::perMinute(8)->by($request->user()->id));
     }
 }

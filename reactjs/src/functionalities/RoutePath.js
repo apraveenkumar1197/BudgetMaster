@@ -16,4 +16,5 @@ export class RoutePath {
     static PlanBudget = '/budgetmaster/budgetplan'
     static ReviewBudget = '/budgetmaster/budgetreview'
     static Logout = '/budgetmaster/logout'
+    static Authenticator = '/budgetmaster/settings/authenticator'
 }

@@ -7,6 +7,7 @@
     "require": {
         "php": "^8.1",
         "ext-pdo": "*",
+        "bacon/bacon-qr-code": "~3.0",
         "guzzlehttp/guzzle": "^7.2",
         "laravel/framework": "^9.19",
         "laravel/octane": "^1.5",
@@ -15,7 +16,8 @@
         "laravel/tinker": "^2.7",
         "lcobucci/jwt": "^4.0",
         "phpoffice/phpspreadsheet": "^1.29",
-        "spatie/flysystem-dropbox": "^3.1"
+        "spatie/flysystem-dropbox": "^3.1",
+        "spomky-labs/otphp": "~11.4"
     },
     "require-dev": {
         "fakerphp/faker": "^1.9.1",

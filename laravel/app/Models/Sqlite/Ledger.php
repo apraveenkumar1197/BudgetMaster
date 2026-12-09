@@ -66,7 +66,9 @@ class Ledger extends Model
         if($month == NULL)
             $month = Carbon::now()->format('Y-m');
 
-        return $query->whereRaw("DATE_FORMAT(date, '%Y-%m') = ?", $month);
+        $start = Carbon::parse($month)->startOfMonth();
+        return $query->where('date', '>=', $start->format('Y-m-d'))
+            ->where('date', '<', $start->copy()->addMonth()->format('Y-m-d'));
     }
 
     function scopeDateRange($query, $fromDate, $toDate)
